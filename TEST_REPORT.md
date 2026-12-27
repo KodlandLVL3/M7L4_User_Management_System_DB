@@ -14,16 +14,16 @@ python -m pytest --cov=registration --cov-report=term-missing
 
 ## Результат
 
-Всего тестов: 18, все прошли.
-Покрытие registration/registration.py: 100% (50 из 50 строк).
+Всего тестов: 21, все прошли.
+Покрытие registration/registration.py: 100% (59 из 59 строк).
 
 ```
 Name                           Stmts   Miss  Cover   Missing
 ------------------------------------------------------------
 registration\__init__.py           0      0   100%
-registration\registration.py      50      0   100%
+registration\registration.py      59      0   100%
 ------------------------------------------------------------
-TOTAL                             50      0   100%
+TOTAL                             59      0   100%
 ```
 
 ## Какие тесты есть
@@ -46,9 +46,13 @@ TOTAL                             50      0   100%
 16. test_add_user_without_email - без почты пользователь не добавляется
 17. test_authenticate_empty_password - пустой пароль не подходит
 18. test_main_registration_duplicate_username - через main нельзя занять чужой логин
+19. test_add_user_invalid_email - почта без @ и домена не принимается
+20. test_add_user_valid_email - нормальные адреса с разными доменами проходят
+21. test_main_registration_invalid_email - через main с плохой почтой не зарегистрироваться
 
 ## Что изменено
 
-- tests/test_registration.py - добавлены тесты (было 2, стало 18)
+- registration/registration.py - добавил проверку почты (is_valid_email) в add_user и сообщение об ошибке в main
+- tests/test_registration.py - добавлены тесты (было 2, стало 21)
 - pytest.ini - убраны import_mode и python_paths, pytest на них ругался
 - TEST_REPORT.md - этот отчет

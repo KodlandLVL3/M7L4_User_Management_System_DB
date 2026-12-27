@@ -1,6 +1,14 @@
+import re
 import sqlite3
 
 DB_NAME = 'users.db'
+EMAIL_PATTERN = re.compile(r'[^@\s]+@[^@\s]+\.[A-Za-z]{2,}')
+
+
+def is_valid_email(email):
+    if not isinstance(email, str):
+        return False
+    return EMAIL_PATTERN.fullmatch(email) is not None
 
 def create_db():
     with sqlite3.connect(DB_NAME) as conn:
@@ -15,6 +23,8 @@ def create_db():
         conn.commit()
 
 def add_user(username, email, password):
+    if not is_valid_email(email):
+        return False
     try:
         with sqlite3.connect(DB_NAME) as conn:
             cursor = conn.cursor()
@@ -61,7 +71,8 @@ def main():
         username = input("Введите логин нового пользователя: ")
         email = input("Введите адрес электронной почты нового пользователя: ")
         password = input("Введите пароль нового пользователя: ")
-        add_user(username, email, password)
+        if not add_user(username, email, password):
+            print("Неверная почта или логин уже занят.")
     else:
         print("Неверный ввод. Пожалуйста, введите 1 для авторизации или 2 для регистрации.")
 

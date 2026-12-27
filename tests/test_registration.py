@@ -172,3 +172,30 @@ def test_main_registration_duplicate_username(setup_database, connection, monkey
     cursor = connection.cursor()
     cursor.execute("SELECT email, password FROM users WHERE username='main_dup_user';")
     assert cursor.fetchall() == [('old@example.com', 'old_pass')]
+
+
+def test_add_user_invalid_email(setup_database, connection):
+    """Почта без @, точки или домена не принимается."""
+    for bad_email in ['userexample.com', 'user@example', 'user@.com', 'user@example.', '@example.com', '']:
+        assert add_user('bad_email_user', bad_email, 'pass') is False
+    cursor = connection.cursor()
+    cursor.execute("SELECT * FROM users WHERE username='bad_email_user';")
+    assert cursor.fetchone() is None
+
+
+def test_add_user_valid_email(setup_database):
+    """Нормальные адреса с разными доменами проходят."""
+    assert add_user('mail_ru_user', 'user@mail.ru', 'pass') is True
+    assert add_user('mail_com_user', 'user.name@sub.example.com', 'pass') is True
+    assert add_user('mail_org_user', 'u@site.org', 'pass') is True
+
+
+def test_main_registration_invalid_email(setup_database, connection, monkeypatch, capsys):
+    """Через main пользователь с плохой почтой не регистрируется."""
+    answers = iter(['2', 'bad_main_email', 'bad-email', 'pass'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    main()
+    cursor = connection.cursor()
+    cursor.execute("SELECT * FROM users WHERE username='bad_main_email';")
+    assert cursor.fetchone() is None
+    assert "Неверная почта или логин уже занят." in capsys.readouterr().out
