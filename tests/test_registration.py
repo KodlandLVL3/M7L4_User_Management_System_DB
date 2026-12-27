@@ -141,3 +141,34 @@ def test_script_entry_point(setup_database, monkeypatch):
     monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
     with pytest.warns(RuntimeWarning):
         runpy.run_module('registration.registration', run_name='__main__')
+
+
+def test_username_case_sensitive(setup_database):
+    """Логины User и user считаются разными."""
+    assert add_user('CaseUser', 'case1@example.com', 'pass') is True
+    assert add_user('caseuser', 'case2@example.com', 'pass') is True
+
+
+def test_add_user_without_email(setup_database, connection):
+    """Без почты пользователь не добавится, add_user вернёт False."""
+    assert add_user('no_email_user', None, 'pass') is False
+    cursor = connection.cursor()
+    cursor.execute("SELECT * FROM users WHERE username='no_email_user';")
+    assert cursor.fetchone() is None
+
+
+def test_authenticate_empty_password(setup_database):
+    """Пустой пароль не подходит к пользователю с обычным паролем."""
+    add_user('empty_pass_user', 'empty@example.com', 'some_pass')
+    assert authenticate_user('empty_pass_user', '') is False
+
+
+def test_main_registration_duplicate_username(setup_database, connection, monkeypatch):
+    """Через main нельзя зарегистрировать уже занятый логин."""
+    add_user('main_dup_user', 'old@example.com', 'old_pass')
+    answers = iter(['2', 'main_dup_user', 'new@example.com', 'new_pass'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    main()
+    cursor = connection.cursor()
+    cursor.execute("SELECT email, password FROM users WHERE username='main_dup_user';")
+    assert cursor.fetchall() == [('old@example.com', 'old_pass')]

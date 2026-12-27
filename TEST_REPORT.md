@@ -14,7 +14,7 @@ python -m pytest --cov=registration --cov-report=term-missing
 
 ## Результат
 
-Всего тестов: 14, все прошли.
+Всего тестов: 18, все прошли.
 Покрытие registration/registration.py: 100% (50 из 50 строк).
 
 ```
@@ -42,9 +42,13 @@ TOTAL                             50      0   100%
 12. test_main_registration - регистрация через main
 13. test_main_invalid_choice - неверный пункт меню
 14. test_script_entry_point - запуск модуля как скрипта
+15. test_username_case_sensitive - логины User и user разные
+16. test_add_user_without_email - без почты пользователь не добавляется
+17. test_authenticate_empty_password - пустой пароль не подходит
+18. test_main_registration_duplicate_username - через main нельзя занять чужой логин
 
 ## Что изменено
 
-- tests/test_registration.py - добавлены тесты (было 2, стало 14)
+- tests/test_registration.py - добавлены тесты (было 2, стало 18)
 - pytest.ini - убраны import_mode и python_paths, pytest на них ругался
 - TEST_REPORT.md - этот отчет
