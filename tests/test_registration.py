@@ -1,11 +1,20 @@
-import pytest
-import sqlite3
 import os
-from registration.registration import create_db, add_user, authenticate_user, display_users
+import sqlite3
+
+import pytest
+
+from registration.registration import (
+    create_db,
+    add_user,
+    authenticate_user,
+    display_users,
+    user_choice,
+    main,
+)
+
 
 @pytest.fixture(scope="module")
 def setup_database():
-    """Фикстура для настройки базы данных перед тестами и её очистки после."""
     create_db()
     yield
     try:
@@ -13,34 +22,122 @@ def setup_database():
     except PermissionError:
         pass
 
+
 @pytest.fixture
 def connection():
-    """Фикстура для получения соединения с базой данных и его закрытия после теста."""
     conn = sqlite3.connect('users.db')
     yield conn
     conn.close()
 
 
 def test_create_db(setup_database, connection):
-    """Тест создания базы данных и таблицы пользователей."""
+    """Таблица users должна появиться после create_db."""
     cursor = connection.cursor()
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='users';")
-    table_exists = cursor.fetchone()
-    assert table_exists, "Таблица 'users' должна существовать в базе данных."
+    assert cursor.fetchone()
+
 
 def test_add_new_user(setup_database, connection):
-    """Тест добавления нового пользователя."""
+    """Пользователь сохраняется в базе."""
     add_user('testuser', 'testuser@example.com', 'password123')
     cursor = connection.cursor()
     cursor.execute("SELECT * FROM users WHERE username='testuser';")
-    user = cursor.fetchone()
-    assert user, "Пользователь должен быть добавлен в базу данных."
+    assert cursor.fetchone()
 
-# Возможные варианты тестов:
-"""
-Тест добавления пользователя с существующим логином.
-Тест успешной аутентификации пользователя.
-Тест аутентификации несуществующего пользователя.
-Тест аутентификации пользователя с неправильным паролем.
-Тест отображения списка пользователей.
-"""
+
+def test_add_user_returns_true(setup_database):
+    """При успешном добавлении add_user возвращает True."""
+    assert add_user('return_user', 'return@example.com', 'pass') is True
+
+
+def test_add_existing_username(setup_database, connection):
+    """Логин повторно добавить нельзя, старые данные не меняются."""
+    add_user('duplicate_user', 'first@example.com', 'pass1')
+    assert add_user('duplicate_user', 'second@example.com', 'pass2') is False
+
+    cursor = connection.cursor()
+    cursor.execute("SELECT email, password FROM users WHERE username='duplicate_user';")
+    rows = cursor.fetchall()
+    assert len(rows) == 1
+    assert rows[0] == ('first@example.com', 'pass1')
+
+
+def test_authenticate_success(setup_database):
+    """Верные логин и пароль проходят проверку."""
+    add_user('auth_user', 'auth@example.com', 'correct_password')
+    assert authenticate_user('auth_user', 'correct_password') is True
+
+
+def test_authenticate_nonexistent_user(setup_database):
+    """Несуществующего пользователя не пускает."""
+    assert authenticate_user('no_such_user', 'any_password') is False
+
+
+def test_authenticate_wrong_password(setup_database):
+    """С неправильным паролем вход запрещён."""
+    add_user('wrong_pass_user', 'wp@example.com', 'right_password')
+    assert authenticate_user('wrong_pass_user', 'wrong_password') is False
+
+
+def test_display_users(setup_database, capsys):
+    """display_users печатает логины и почту, пароль не выводит."""
+    add_user('display_user', 'display@example.com', 'secret_password')
+    display_users()
+    out = capsys.readouterr().out
+    assert "Логин: display_user, Электронная почта: display@example.com" in out
+    assert "secret_password" not in out
+
+
+def test_user_choice(monkeypatch, capsys):
+    """Пункт меню возвращается как строка."""
+    monkeypatch.setattr('builtins.input', lambda prompt='': '1')
+    assert user_choice() == '1'
+    out = capsys.readouterr().out
+    assert "1. Авторизоваться" in out
+    assert "2. Зарегистрироваться" in out
+
+
+def test_main_authorization_success(setup_database, monkeypatch, capsys):
+    """Вход с правильным паролем через main."""
+    add_user('main_auth_user', 'main_auth@example.com', 'main_pass')
+    answers = iter(['1', 'main_auth_user', 'main_pass'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    main()
+    assert "Авторизация успешна." in capsys.readouterr().out
+
+
+def test_main_authorization_failure(setup_database, monkeypatch, capsys):
+    """Вход с неправильным паролем через main."""
+    add_user('main_fail_user', 'main_fail@example.com', 'main_pass')
+    answers = iter(['1', 'main_fail_user', 'bad_pass'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    main()
+    assert "Неверный логин или пароль." in capsys.readouterr().out
+
+
+def test_main_registration(setup_database, connection, monkeypatch):
+    """Регистрация нового пользователя через main."""
+    answers = iter(['2', 'main_new_user', 'main_new@example.com', 'new_pass'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    main()
+    cursor = connection.cursor()
+    cursor.execute("SELECT email, password FROM users WHERE username='main_new_user';")
+    assert cursor.fetchone() == ('main_new@example.com', 'new_pass')
+
+
+def test_main_invalid_choice(setup_database, monkeypatch, capsys):
+    """Неверный пункт меню."""
+    answers = iter(['3'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    main()
+    assert "Неверный ввод." in capsys.readouterr().out
+
+
+def test_script_entry_point(setup_database, monkeypatch):
+    """Модуль можно запустить как скрипт."""
+    import runpy
+
+    answers = iter(['3'])
+    monkeypatch.setattr('builtins.input', lambda prompt='': next(answers))
+    with pytest.warns(RuntimeWarning):
+        runpy.run_module('registration.registration', run_name='__main__')
